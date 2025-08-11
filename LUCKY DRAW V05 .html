@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Lucky Draw - V19 (Pemenang Interaktif)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@400;700&family=Red+Hat+Display:wght@900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827; /* bg-gray-900 */
+            color: #f3f4f6; /* text-gray-100 */
+        }
+        .orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        .red-hat-display {
+            font-family: 'Red Hat Display', sans-serif;
+            font-weight: 900;
+        }
+        .simple-spinner-display {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            background: #1f2937; /* bg-gray-800 */
+            border-radius: 12px;
+            border: 1px solid #4b5563; /* border-gray-600 */
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+            min-height: 142px;
+            color: #67e8f9; /* cyan-300 */
+            text-shadow: 0 0 15px #67e8f9;
+            font-size: 3.5rem; /* 56px */
+            letter-spacing: 0.1em;
+            overflow: hidden;
+            text-align: center;
+        }
+        .nav-btn {
+            @apply px-5 py-2 rounded-md font-semibold text-gray-300 hover:bg-gray-700 hover:text-white transition-colors;
+        }
+        .nav-btn.active {
+            @apply bg-cyan-600 text-white;
+        }
+        .card {
+            @apply bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700;
+        }
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 24px;
+            border-radius: 8px;
+            color: white;
+            z-index: 100;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s, visibility 0.5s;
+        }
+        #toast.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .page { display: none; }
+        .page.active { display: block; }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s, visibility 0.3s;
+        }
+        .modal.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .custom-file-input-label {
+             @apply w-full text-center px-4 py-2 rounded-lg font-semibold transition-all duration-300 shadow-md bg-blue-600 text-white hover:bg-blue-700 focus:ring-4 focus:ring-blue-500/50 cursor-pointer;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-7xl mx-auto space-y-6">
+        <header class="text-center">
+            <h1 class="text-4xl md:text-5xl font-bold orbitron text-cyan-400">Aplikasi Lucky Draw</h1>
+            <p class="text-gray-400 mt-2">Sistem Undian Berbasis Kehadiran RFID</p>
+        </header>
+
+        <!-- Main Navigation -->
+        <nav class="flex justify-center items-center p-2 bg-gray-800 rounded-lg shadow-md border border-gray-700">
+            <div class="flex space-x-2" id="main-nav">
+                <button class="nav-btn" data-page="home">Home</button>
+                <button class="nav-btn" data-page="spin">Spin</button>
+                <button class="nav-btn" data-page="peserta">Peserta</button>
+                <button class="nav-btn" data-page="report">Data Pemenang</button>
+            </div>
+        </nav>
+
+        <!-- Page Content -->
+        <main>
+            <!-- Home Page -->
+            <div id="home-page" class="page">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="card">
+                        <h2 class="text-xl font-bold mb-4 border-b border-gray-600 pb-2">1. Persiapan Data</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-gray-300">Import Database Peserta (Master)</label>
+                                <div class="flex items-center space-x-2">
+                                    <input type="file" id="participant-db-file" accept=".csv" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-gray-700 file:text-cyan-400 hover:file:bg-gray-600">
+                                    <button id="download-template-btn" title="Download template CSV" class="flex-shrink-0 px-3 py-2 rounded-lg font-semibold text-sm transition-all duration-300 shadow-md bg-gray-600 text-white hover:bg-gray-500">Template</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="winner-file-import" class="block mb-2 text-sm font-medium text-gray-300">Import Pemenang Sebelumnya (Opsional)</label>
+                                <input type="file" id="winner-file-import" accept=".csv" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-gray-700 file:text-cyan-400 hover:file:bg-gray-600">
+                            </div>
+                            <div class="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <button id="export-winners-btn" class="w-full px-4 py-2 rounded-lg font-semibold transition-all duration-300 shadow-md bg-emerald-600 text-white hover:bg-emerald-700 focus:ring-4 focus:ring-emerald-500/50">Export Pemenang</button>
+                                <button id="reset-app-btn" class="w-full px-4 py-2 rounded-lg font-semibold transition-all duration-300 shadow-md bg-red-600 text-white hover:bg-red-700 focus:ring-4 focus:ring-red-500/50">Reset Data</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h2 class="text-xl font-bold mb-4 border-b border-gray-600 pb-2">2. Absensi Kehadiran</h2>
+                        <div class="space-y-3">
+                            <input type="text" id="rfid-input" placeholder="Tap atau masukkan RFID di sini..." class="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white focus:ring-cyan-500 focus:border-cyan-500">
+                            <button id="rfid-check-btn" class="w-full px-4 py-2 rounded-lg font-semibold transition-all duration-300 shadow-md bg-cyan-600 text-white hover:bg-cyan-700 focus:ring-4 focus:ring-cyan-500/50">Catat Kehadiran Manual</button>
+                            <div class="pt-2">
+                                <label for="attendance-file-import" class="custom-file-input-label">
+                                    Import Kehadiran (.csv)
+                                </label>
+                                <input type="file" id="attendance-file-import" class="hidden" accept=".csv">
+                            </div>
+                        </div>
+                        <div id="rfid-result" class="mt-4 p-4 bg-gray-900 rounded-lg min-h-[100px] text-sm text-center flex flex-col justify-center">
+                            <p class="text-gray-500">Status absensi akan muncul di sini.</p>
+                        </div>
+                    </div>
+                    <div class="card md:col-span-2">
+                        <h2 class="text-xl font-bold mb-4 text-center">Status Data Undian</h2>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                            <div>
+                                <p class="text-gray-400">Total di Database</p>
+                                <p id="total-db" class="text-2xl font-bold text-white">0</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400">Peserta Hadir</p>
+                                <p id="total-present" class="text-2xl font-bold text-blue-400">0</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400">Berhak Diundi</p>
+                                <p id="total-eligible" class="text-2xl font-bold text-cyan-400">0</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400">Total Pemenang</p>
+                                <p id="total-winners" class="text-2xl font-bold text-emerald-400">0</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Spin Page -->
+            <div id="spin-page" class="page">
+                 <div class="space-y-6">
+                    <div class="card">
+                        <h2 class="text-4xl font-bold mb-6 text-center text-amber-400 red-hat-display">UNDIAN PEMENANG</h2>
+                        <div id="spinner-area" class="simple-spinner-display red-hat-display mb-6">
+                           - - -
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                            <div class="flex items-center gap-2">
+                                <label for="winner-count" class="font-semibold">Pilih Jumlah Pemenang:</label>
+                                <select id="winner-count" class="bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-cyan-500 focus:border-cyan-500"></select>
+                            </div>
+                            <button id="draw-btn" class="text-lg w-full sm:w-auto flex-grow px-4 py-2 rounded-lg font-semibold transition-all duration-300 shadow-md bg-amber-500 text-white hover:bg-amber-600 focus:ring-4 focus:ring-amber-400/50">GET THE WINNER!</button>
+                            <button id="spin-reset-btn" class="text-lg w-full sm:w-auto px-4 py-2 rounded-lg font-semibold transition-all duration-300 shadow-md bg-blue-600 text-white hover:bg-blue-700 focus:ring-4 focus:ring-blue-500/50">Reset</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h2 class="text-2xl font-bold mb-4 text-center red-hat-display">Pemenang Terbaru</h2>
+                        <div class="space-y-4">
+                             <div id="live-winner-list-row1" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 text-center min-h-[56px] items-center">
+                                <p class="col-span-full text-gray-500">Belum ada pemenang yang diundi.</p>
+                            </div>
+                             <div id="live-winner-list-row2" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 text-center min-h-[56px] items-center">
+                                <!-- Row 2 content goes here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Peserta Page -->
+            <div id="peserta-page" class="page">
+                <div class="card">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
+                        <h2 class="text-2xl font-bold">Laporan Peserta Hadir & Berhak Diundi</h2>
+                        <button id="export-present-btn" class="w-full sm:w-auto px-4 py-2 rounded-lg font-semibold transition-all duration-300 shadow-md bg-emerald-600 text-white hover:bg-emerald-700 focus:ring-4 focus:ring-emerald-500/50">Export Peserta Hadir</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left text-gray-300">
+                            <thead class="text-xs text-cyan-400 uppercase bg-gray-700">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3">NIP</th>
+                                    <th scope="col" class="px-6 py-3">Nama</th>
+                                    <th scope="col" class="px-6 py-3">Departemen</th>
+                                    <th scope="col" class="px-6 py-3">Jenis Kelamin</th>
+                                    <th scope="col" class="px-6 py-3">RFID</th>
+                                </tr>
+                            </thead>
+                            <tbody id="present-report-table"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Report Page -->
+            <div id="report-page" class="page">
+                <div class="card">
+                    <h2 class="text-2xl font-bold mb-4">Laporan Lengkap Data Pemenang</h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left text-gray-300">
+                            <thead class="text-xs text-cyan-400 uppercase bg-gray-700">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3">NIP</th>
+                                    <th scope="col" class="px-6 py-3">Nama</th>
+                                    <th scope="col" class="px-6 py-3">Departemen</th>
+                                    <th scope="col" class="px-6 py-3">Jenis Kelamin</th>
+                                    <th scope="col" class="px-6 py-3">RFID</th>
+                                </tr>
+                            </thead>
+                            <tbody id="winner-report-table"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast"></div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmation-modal" class="modal">
+        <div class="card w-full max-w-md">
+            <h3 class="text-lg font-bold text-amber-400 mb-4" id="modal-title">Konfirmasi Reset</h3>
+            <p class="text-gray-300 mb-6" id="modal-message">Apakah Anda yakin ingin mereset semua data? Tindakan ini tidak dapat diurungkan.</p>
+            <div class="flex justify-end gap-4">
+                <button id="modal-cancel-btn" class="px-4 py-2 rounded-lg font-semibold bg-gray-600 hover:bg-gray-500 transition-colors">Batal</button>
+                <button id="modal-confirm-btn" class="px-4 py-2 rounded-lg font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors">Ya, Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Not Found Modal -->
+    <div id="not-found-modal" class="modal">
+        <div class="card w-full max-w-md text-left">
+            <h3 class="text-lg font-bold text-amber-400 mb-4">RFID Tidak Dikenal</h3>
+            <p class="text-gray-300 mb-4">RFID <strong id="not-found-rfid" class="text-white"></strong> tidak terdaftar. Masukkan NIP untuk mendaftarkan RFID ini ke peserta yang sudah ada.</p>
+            
+            <div class="space-y-2">
+                <label for="link-nip-input" class="block text-sm font-medium text-gray-300">Masukkan NIP Peserta</label>
+                <input type="text" id="link-nip-input" placeholder="Contoh: S24080171" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white focus:ring-cyan-500 focus:border-cyan-500">
+                <div id="link-nip-error" class="text-red-400 text-sm mt-1 hidden"></div>
+            </div>
+    
+            <div class="flex justify-end gap-4 mt-6">
+                <button id="not-found-cancel-btn" class="px-4 py-2 rounded-lg font-semibold bg-gray-600 hover:bg-gray-500 transition-colors">Batal</button>
+                <button id="link-rfid-btn" class="px-4 py-2 rounded-lg font-semibold bg-cyan-600 hover:bg-cyan-700 text-white transition-colors">Daftarkan RFID</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // --- GLOBAL STATE ---
+        let masterDatabase = [];
+        let presentAndEligible = [];
+        let winners = [];
+        let animationInterval = null;
+        let currentUnknownRfid = null;
+        const CHAR_SET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+        // --- DOM ELEMENTS ---
+        const navContainer = document.getElementById('main-nav');
+        const pages = document.querySelectorAll('.page');
+        const participantDbFile = document.getElementById('participant-db-file');
+        const winnerImportInput = document.getElementById('winner-file-import');
+        const attendanceImportInput = document.getElementById('attendance-file-import');
+        const exportBtn = document.getElementById('export-winners-btn');
+        const exportPresentBtn = document.getElementById('export-present-btn');
+        const resetAppBtn = document.getElementById('reset-app-btn');
+        const downloadTemplateBtn = document.getElementById('download-template-btn');
+        const drawBtn = document.getElementById('draw-btn');
+        const spinResetBtn = document.getElementById('spin-reset-btn');
+        const rfidCheckBtn = document.getElementById('rfid-check-btn');
+        const rfidInput = document.getElementById('rfid-input');
+        const totalDbEl = document.getElementById('total-db');
+        const totalPresentEl = document.getElementById('total-present');
+        const totalEligibleEl = document.getElementById('total-eligible');
+        const totalWinnersEl = document.getElementById('total-winners');
+        const spinnerArea = document.getElementById('spinner-area');
+        const liveWinnerListRow1 = document.getElementById('live-winner-list-row1');
+        const liveWinnerListRow2 = document.getElementById('live-winner-list-row2');
+        const winnerReportTable = document.getElementById('winner-report-table');
+        const presentReportTable = document.getElementById('present-report-table');
+        const rfidResultEl = document.getElementById('rfid-result');
+        const toastEl = document.getElementById('toast');
+        const winnerCountSelect = document.getElementById('winner-count');
+        
+        const confirmationModal = document.getElementById('confirmation-modal');
+        const modalCancelBtn = document.getElementById('modal-cancel-btn');
+        const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+        
+        const notFoundModal = document.getElementById('not-found-modal');
+        const notFoundRfidSpan = document.getElementById('not-found-rfid');
+        const linkNipInput = document.getElementById('link-nip-input');
+        const linkNipError = document.getElementById('link-nip-error');
+        const notFoundCancelBtn = document.getElementById('not-found-cancel-btn');
+        const linkRfidBtn = document.getElementById('link-rfid-btn');
+
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStateFromLocalStorage();
+            setupEventListeners();
+            showPage('home');
+            updateAllUI();
+        });
+
+        function setupEventListeners() {
+            participantDbFile.addEventListener('change', handleMasterDbImport);
+            winnerImportInput.addEventListener('change', handleWinnerImport);
+            attendanceImportInput.addEventListener('change', handleAttendanceImport);
+            exportBtn.addEventListener('click', exportWinners);
+            exportPresentBtn.addEventListener('click', exportPresentParticipants);
+            downloadTemplateBtn.addEventListener('click', downloadTemplate);
+            drawBtn.addEventListener('click', drawWinners);
+            spinResetBtn.addEventListener('click', resetSpinView);
+            rfidCheckBtn.addEventListener('click', checkRfidFromInput);
+            rfidInput.addEventListener('keyup', (event) => {
+                if (event.key === 'Enter') checkRfidFromInput();
+            });
+            navContainer.addEventListener('click', (e) => {
+                if (e.target.matches('.nav-btn')) showPage(e.target.dataset.page);
+            });
+            resetAppBtn.addEventListener('click', () => confirmationModal.classList.add('show'));
+            modalCancelBtn.addEventListener('click', () => confirmationModal.classList.remove('show'));
+            modalConfirmBtn.addEventListener('click', () => {
+                resetApplicationState();
+                confirmationModal.classList.remove('show');
+            });
+            notFoundCancelBtn.addEventListener('click', () => notFoundModal.classList.remove('show'));
+            linkRfidBtn.addEventListener('click', linkRfidToNip);
+            notFoundModal.addEventListener('click', (e) => {
+                if (e.target === notFoundModal) notFoundModal.classList.remove('show');
+            });
+            
+            // Event delegation for clickable winners
+            liveWinnerListRow1.addEventListener('click', handleWinnerClick);
+            liveWinnerListRow2.addEventListener('click', handleWinnerClick);
+        }
+
+        // --- DATA PERSISTENCE ---
+        function saveStateToLocalStorage() {
+            try {
+                const state = { masterDatabase, presentAndEligible, winners };
+                localStorage.setItem('luckyDrawState', JSON.stringify(state));
+                console.log('State saved to localStorage.');
+            } catch (e) {
+                console.error("Failed to save state:", e);
+                showToast('Gagal menyimpan data ke browser.', 'error');
+            }
+        }
+
+        function loadStateFromLocalStorage() {
+            try {
+                const savedState = localStorage.getItem('luckyDrawState');
+                if (savedState) {
+                    const { masterDatabase: sm, presentAndEligible: se, winners: sw } = JSON.parse(savedState);
+                    masterDatabase = sm || [];
+                    presentAndEligible = se || [];
+                    winners = sw || [];
+                    showToast('Data dari sesi sebelumnya berhasil dimuat.', 'info');
+                    console.log('State loaded from localStorage.');
+                }
+            } catch (e) {
+                console.error("Failed to load state:", e);
+                localStorage.removeItem('luckyDrawState');
+            }
+        }
+
+        function resetApplicationState() {
+            localStorage.removeItem('luckyDrawState');
+            masterDatabase = [];
+            presentAndEligible = [];
+            winners = [];
+            participantDbFile.value = '';
+            winnerImportInput.value = '';
+            attendanceImportInput.value = '';
+            rfidResultEl.innerHTML = '<p class="text-gray-500">Status absensi akan muncul di sini.</p>';
+            resetSpinView();
+            updateAllUI();
+            showToast('Aplikasi telah direset.', 'success');
+        }
+
+        // --- CORE LOGIC ---
+        function handleMasterDbImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const text = e.target.result;
+                const importedData = parseCSV(text);
+                if (importedData.length > 0) {
+                    masterDatabase = importedData;
+                    presentAndEligible = [];
+                    winners = [];
+                    saveStateToLocalStorage();
+                    updateAllUI();
+                    showToast(`Berhasil mengimpor ${masterDatabase.length} data.`, 'success');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function handleAttendanceImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (masterDatabase.length === 0) {
+                showToast('Database master peserta belum diimpor.', 'error');
+                event.target.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const text = e.target.result;
+                const rfidList = text.trim().split(/[\n\r,]+/).filter(rfid => rfid);
+                
+                let newAttendees = 0;
+                let ignored = 0;
+
+                rfidList.forEach(rfid => {
+                    const result = processRfid(rfid.trim());
+                    if (result.status === 'success') {
+                        newAttendees++;
+                    } else {
+                        ignored++;
+                    }
+                });
+
+                if (newAttendees > 0) {
+                    saveStateToLocalStorage();
+                    updateAllUI();
+                    showToast(`Berhasil impor: ${newAttendees} peserta baru hadir. ${ignored} diabaikan.`, 'success');
+                } else {
+                    showToast(`Tidak ada peserta baru yang ditambahkan dari impor. ${ignored} diabaikan.`, 'info');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function processRfid(rfid) {
+            if (!rfid) return { status: 'error', message: 'RFID kosong.' };
+
+            const participant = masterDatabase.find(p => p.rfid === rfid);
+
+            if (!participant) {
+                return { status: 'not_found', message: 'RFID tidak terdaftar.', participant: null };
+            }
+            if (winners.some(w => w.nip === participant.nip)) {
+                return { status: 'already_winner', message: 'Peserta sudah menang.', participant };
+            }
+            if (presentAndEligible.some(p => p.nip === participant.nip)) {
+                return { status: 'already_present', message: 'Peserta sudah absen.', participant };
+            }
+            
+            presentAndEligible.push(participant);
+            return { status: 'success', message: 'Peserta berhasil hadir.', participant };
+        }
+
+        function checkRfidFromInput() {
+            const rfid = rfidInput.value.trim();
+            if (!rfid) return showToast('Silakan masukkan RFID.', 'error');
+            if (masterDatabase.length === 0) return showToast('Database master belum diimpor.', 'error');
+
+            const result = processRfid(rfid);
+            rfidInput.value = '';
+
+            switch(result.status) {
+                case 'success':
+                    rfidResultEl.innerHTML = `
+                        <p class="text-lg text-emerald-400">Selamat Datang!</p>
+                        <p class="text-2xl font-bold text-white">${result.participant.nip}</p>
+                        <p class="text-lg text-gray-300">${result.participant.nama}</p>`;
+                    showToast(`${result.participant.nama} berhasil hadir.`, 'success');
+                    saveStateToLocalStorage();
+                    updateAllUI();
+                    break;
+                case 'already_present':
+                    rfidResultEl.innerHTML = `
+                        <p class="text-lg text-blue-400">Sudah Melakukan Absensi</p>
+                        <p class="text-2xl font-bold text-white">${result.participant.nip}</p>
+                        <p class="text-lg text-gray-300">${result.participant.nama}</p>`;
+                    showToast('Peserta sudah absen.', 'info');
+                    break;
+                case 'already_winner':
+                     rfidResultEl.innerHTML = `
+                        <p class="text-lg text-amber-400">Sudah Menjadi Pemenang</p>
+                        <p class="text-2xl font-bold text-white">${result.participant.nip}</p>
+                        <p class="text-lg text-gray-300">${result.participant.nama}</p>`;
+                    showToast('Peserta ini sudah menang.', 'warning');
+                    break;
+                case 'not_found':
+                    currentUnknownRfid = rfid;
+                    notFoundRfidSpan.textContent = rfid;
+                    linkNipInput.value = '';
+                    linkNipError.classList.add('hidden');
+                    notFoundModal.classList.add('show');
+                    rfidResultEl.innerHTML = '<p class="text-gray-500">Status absensi akan muncul di sini.</p>';
+                    break;
+            }
+        }
+        
+        function linkRfidToNip() {
+            const nipToLink = linkNipInput.value.trim();
+            const rfidToLink = currentUnknownRfid;
+
+            linkNipError.classList.add('hidden');
+
+            if (!nipToLink) {
+                linkNipError.textContent = 'NIP tidak boleh kosong.';
+                linkNipError.classList.remove('hidden');
+                return;
+            }
+
+            const participantIndex = masterDatabase.findIndex(p => p.nip === nipToLink);
+
+            if (participantIndex === -1) {
+                linkNipError.textContent = 'NIP tidak ditemukan di database master.';
+                linkNipError.classList.remove('hidden');
+                return;
+            }
+            
+            if (masterDatabase.some(p => p.rfid === rfidToLink && p.nip !== nipToLink)) {
+                 linkNipError.textContent = 'RFID ini sudah digunakan oleh peserta lain.';
+                 linkNipError.classList.remove('hidden');
+                 return;
+            }
+
+            const participant = masterDatabase[participantIndex];
+            participant.rfid = rfidToLink;
+
+            const result = processRfid(rfidToLink);
+
+            if (result.status === 'success') {
+                saveStateToLocalStorage();
+                updateAllUI();
+                showToast(`RFID berhasil ditautkan ke ${participant.nama} dan ditandai hadir.`, 'success');
+                
+                rfidResultEl.innerHTML = `
+                    <p class="text-lg text-emerald-400">Selamat Datang!</p>
+                    <p class="text-2xl font-bold text-white">${result.participant.nip}</p>
+                    <p class="text-lg text-gray-300">${result.participant.nama}</p>`;
+                    
+                notFoundModal.classList.remove('show');
+                currentUnknownRfid = null;
+            } else {
+                showToast(`Gagal memproses kehadiran setelah menautkan RFID: ${result.message}`, 'error');
+                notFoundModal.classList.remove('show');
+            }
+        }
+
+        function handleWinnerImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const text = e.target.result;
+                const importedWinners = parseCSV(text);
+                let newCount = 0;
+                
+                importedWinners.forEach(iw => {
+                    if (iw.nip && !winners.some(w => w.nip === iw.nip)) {
+                        winners.push(iw);
+                        newCount++;
+                    }
+                });
+
+                presentAndEligible = presentAndEligible.filter(p => !winners.some(w => w.nip === p.nip));
+                
+                if (newCount > 0) {
+                    saveStateToLocalStorage();
+                    updateAllUI();
+                    showToast(`Berhasil impor ${newCount} pemenang baru.`, 'success');
+                } else {
+                    showToast('Tidak ada pemenang baru untuk diimpor.', 'info');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function drawWinners() {
+            const winnerCount = parseInt(winnerCountSelect.value, 10);
+            if (presentAndEligible.length < winnerCount) {
+                return showToast(`Peserta tidak cukup. Tersisa ${presentAndEligible.length} orang.`, 'error');
+            }
+
+            resetSpinView(false);
+
+            drawBtn.disabled = true;
+            drawBtn.textContent = 'MENGUNDI...';
+            drawBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            
+            const newWinners = [];
+            for (let i = 0; i < winnerCount; i++) {
+                const randomIndex = Math.floor(Math.random() * presentAndEligible.length);
+                const winner = presentAndEligible.splice(randomIndex, 1)[0];
+                newWinners.push(winner);
+            }
+            
+            const animationNip = newWinners[0].nip;
+            startAnimation(animationNip, () => {
+                winners.push(...newWinners);
+                saveStateToLocalStorage();
+                updateAllUI(newWinners);
+                showToast(`${newWinners.length} pemenang baru telah diundi!`, 'success');
+                
+                drawBtn.disabled = false;
+                drawBtn.textContent = 'GET THE WINNER!';
+                drawBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            });
+        }
+        
+        // --- HELPER & UI FUNCTIONS ---
+        function updateAllUI(newlyDrawnWinners = null) {
+            updateCounters();
+            updateLiveWinnerList(newlyDrawnWinners);
+            updateWinnerReportTable();
+            updatePresentReportTable();
+            updateWinnerCountOptions();
+        }
+
+        function updateCounters() {
+            const presentParticipantsNips = new Set([...presentAndEligible.map(p => p.nip), ...winners.map(w => w.nip)]);
+            const presentCount = masterDatabase.filter(p => presentParticipantsNips.has(p.nip)).length;
+
+            totalDbEl.textContent = masterDatabase.length;
+            totalPresentEl.textContent = presentCount;
+            totalEligibleEl.textContent = presentAndEligible.length;
+            totalWinnersEl.textContent = winners.length;
+        }
+        
+        function updateWinnerCountOptions() {
+            winnerCountSelect.innerHTML = '';
+            const maxWinners = Math.min(10, presentAndEligible.length);
+            if (maxWinners === 0) {
+                winnerCountSelect.innerHTML = '<option value="0">0</option>';
+                drawBtn.disabled = true;
+                return;
+            }
+            drawBtn.disabled = false;
+            for(let i = 1; i <= maxWinners; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = `${i} Pemenang`;
+                winnerCountSelect.appendChild(option);
+            }
+        }
+        
+        function downloadTemplate() {
+            const header = "NIP,NAMA,DEPARTEMEN,JENIS KELAMIN,RFID";
+            const example1 = "S24080171,Rachmad Taufik,IT,LAKI-LAKI,RFID001";
+            const example2 = "87654321,Siti Aminah,Keuangan,PEREMPUAN,RFID002";
+            const csvContent = [header, example1, example2].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "template_peserta.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function showPage(pageName) {
+            pages.forEach(page => page.classList.remove('active'));
+            navContainer.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            const targetPage = document.getElementById(`${pageName}-page`);
+            if (targetPage) targetPage.classList.add('active');
+            const targetBtn = navContainer.querySelector(`.nav-btn[data-page="${pageName}"]`);
+            if (targetBtn) targetBtn.classList.add('active');
+        }
+
+        function parseCSV(csvText) {
+            const lines = csvText.trim().split('\n');
+            if (lines.length < 2) {
+                showToast('Format CSV tidak valid.', 'error');
+                return [];
+            }
+            const headerLine = lines[0].split(',').map(h => h.trim().toUpperCase());
+            const requiredHeaders = ['NIP', 'NAMA', 'RFID'];
+            if (requiredHeaders.some(h => !headerLine.includes(h))) {
+                showToast(`Format CSV tidak valid. Kolom wajib: NIP, NAMA, RFID.`, 'error');
+                return [];
+            }
+            
+            const data = [];
+            const h = {
+                nip: headerLine.indexOf('NIP'),
+                nama: headerLine.indexOf('NAMA'),
+                dep: headerLine.indexOf('DEPARTEMEN'),
+                jk: headerLine.indexOf('JENIS KELAMIN'),
+                rfid: headerLine.indexOf('RFID')
+            };
+
+            for (let i = 1; i < lines.length; i++) {
+                const v = lines[i].split(',');
+                if (v.length >= headerLine.length && v[h.nip]?.trim()) {
+                    data.push({
+                        nip: v[h.nip]?.trim() || '',
+                        nama: v[h.nama]?.trim() || 'N/A',
+                        departemen: v[h.dep]?.trim() || 'N/A',
+                        jenisKelamin: v[h.jk]?.trim() || 'N/A',
+                        rfid: v[h.rfid]?.trim() || 'N/A'
+                    });
+                }
+            }
+            return data;
+        }
+
+        function exportWinners() {
+            if (winners.length === 0) return showToast('Tidak ada data pemenang.', 'error');
+            const header = "NIP,NAMA,DEPARTEMEN,JENIS KELAMIN,RFID";
+            const csvContent = [header, ...winners.map(w => `${w.nip},${w.nama},${w.departemen},${w.jenisKelamin},${w.rfid}`)].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "pemenang_lucky_draw.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function exportPresentParticipants() {
+            if (presentAndEligible.length === 0) return showToast('Tidak ada data peserta hadir.', 'error');
+            const header = "NIP,NAMA,DEPARTEMEN,JENIS KELAMIN,RFID";
+            const csvContent = [header, ...presentAndEligible.map(p => `${p.nip},${p.nama},${p.departemen},${p.jenisKelamin},${p.rfid}`)].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "peserta_hadir_lucky_draw.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- ANIMATION & UI ---
+
+        function startAnimation(targetNip, onComplete) {
+            let scrambleTime = 0;
+            const animationDuration = 3000;
+            const updateFrequency = 50;
+
+            if (animationInterval) clearInterval(animationInterval);
+
+            animationInterval = setInterval(() => {
+                let scrambledNip = '';
+                for (let i = 0; i < targetNip.length; i++) {
+                    const randomChar = CHAR_SET[Math.floor(Math.random() * CHAR_SET.length)];
+                    scrambledNip += randomChar;
+                }
+                spinnerArea.textContent = scrambledNip;
+                
+                scrambleTime += updateFrequency;
+                if (scrambleTime >= animationDuration) {
+                    clearInterval(animationInterval);
+                    spinnerArea.textContent = targetNip;
+                    onComplete();
+                }
+            }, updateFrequency);
+        }
+
+        function handleWinnerClick(event) {
+            const winnerEl = event.target.closest('[data-nip]');
+            if (!winnerEl) return;
+
+            const nipToDisplay = winnerEl.dataset.nip;
+            if (animationInterval) {
+                clearInterval(animationInterval);
+                animationInterval = null;
+            }
+            spinnerArea.textContent = nipToDisplay;
+            showToast(`Menampilkan pemenang: ${nipToDisplay}`, 'info');
+        }
+
+        function updateLiveWinnerList(winnersToShow) {
+            const recentWinners = winnersToShow ? winnersToShow : winners.slice(-10).reverse();
+
+            liveWinnerListRow1.innerHTML = '';
+            liveWinnerListRow2.innerHTML = '';
+
+            if (!recentWinners || recentWinners.length === 0) {
+                liveWinnerListRow1.innerHTML = `<p class="col-span-full text-gray-500">Belum ada pemenang yang diundi.</p>`;
+                return;
+            }
+
+            const midpoint = Math.ceil(recentWinners.length / 2);
+            const firstRowWinners = recentWinners.slice(0, midpoint);
+            const secondRowWinners = recentWinners.slice(midpoint);
+
+            const renderWinners = (container, winnerArray) => {
+                if (winnerArray.length === 0 && container === liveWinnerListRow1) {
+                    container.innerHTML = `<p class="col-span-full text-gray-500">Belum ada pemenang yang diundi.</p>`;
+                } else {
+                    winnerArray.forEach(winner => {
+                        const winnerEl = document.createElement('div');
+                        winnerEl.className = 'bg-gray-700 p-3 rounded-lg text-center red-hat-display text-cyan-400 font-bold text-lg cursor-pointer hover:bg-gray-600 transition-colors';
+                        winnerEl.textContent = winner.nip;
+                        winnerEl.dataset.nip = winner.nip;
+                        container.appendChild(winnerEl);
+                    });
+                }
+            };
+
+            renderWinners(liveWinnerListRow1, firstRowWinners);
+            renderWinners(liveWinnerListRow2, secondRowWinners);
+        }
+        
+        function resetSpinView(showMsg = true) {
+            if (animationInterval) {
+                clearInterval(animationInterval);
+                animationInterval = null;
+            }
+            spinnerArea.textContent = '- - -';
+            liveWinnerListRow1.innerHTML = `<p class="col-span-full text-gray-500">Belum ada pemenang yang diundi.</p>`;
+            liveWinnerListRow2.innerHTML = '';
+            if (showMsg) {
+                showToast('Tampilan undian direset.', 'info');
+            }
+        }
+
+        function updateWinnerReportTable() {
+            if (winners.length === 0) {
+                winnerReportTable.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">Tidak ada data pemenang.</td></tr>`;
+                return;
+            }
+            winnerReportTable.innerHTML = '';
+            const sortedWinners = [...winners].sort((a, b) => a.nip.localeCompare(b.nip));
+            sortedWinners.forEach(winner => {
+                const row = document.createElement('tr');
+                row.className = 'bg-gray-800 border-b border-gray-700 hover:bg-gray-600';
+                row.innerHTML = `<td class="px-6 py-4 font-medium text-white">${winner.nip}</td><td class="px-6 py-4">${winner.nama}</td><td class="px-6 py-4">${winner.departemen}</td><td class="px-6 py-4">${winner.jenisKelamin}</td><td class="px-6 py-4">${winner.rfid}</td>`;
+                winnerReportTable.appendChild(row);
+            });
+        }
+
+        function updatePresentReportTable() {
+            if (presentAndEligible.length === 0) {
+                presentReportTable.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">Tidak ada peserta yang hadir dan berhak diundi.</td></tr>`;
+                return;
+            }
+            presentReportTable.innerHTML = '';
+            const sortedPresent = [...presentAndEligible].sort((a, b) => a.nip.localeCompare(b.nip));
+            sortedPresent.forEach(participant => {
+                const row = document.createElement('tr');
+                row.className = 'bg-gray-800 border-b border-gray-700 hover:bg-gray-600';
+                row.innerHTML = `<td class="px-6 py-4 font-medium text-white">${participant.nip}</td><td class="px-6 py-4">${participant.nama}</td><td class="px-6 py-4">${participant.departemen}</td><td class="px-6 py-4">${participant.jenisKelamin}</td><td class="px-6 py-4">${participant.rfid}</td>`;
+                presentReportTable.appendChild(row);
+            });
+        }
+
+        function showToast(message, type = 'success') {
+            toastEl.textContent = message;
+            toastEl.className = 'show';
+            switch(type) {
+                case 'success': toastEl.classList.add('bg-emerald-600'); break;
+                case 'error': toastEl.classList.add('bg-red-600'); break;
+                case 'info': toastEl.classList.add('bg-blue-600'); break;
+                default: toastEl.classList.add('bg-amber-500'); break;
+            }
+            setTimeout(() => { toastEl.className = ''; }, 3000);
+        }
+    </script>
+</body>
+</html>
